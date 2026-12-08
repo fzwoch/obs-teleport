@@ -35,6 +35,7 @@ import "C"
 import (
 	"math"
 	"runtime/cgo"
+	"strconv"
 	"unsafe"
 )
 
@@ -50,15 +51,26 @@ var (
 	quality_readable_str          = C.CString("Quality")
 	quality_warning               = C.CString("quality-warning")
 	quality_warning_str           = C.CString("Warning: A quality value over 90 is not recommended! Everything above 90 will most likely increase bandwidth by a lot, with very little visual quality gains. You can still try, but you have been warned.")
-	advanced_str                  = C.CString("advanced")
-	advanced_readable_str         = C.CString("Show Advanced")
-	port_str                      = C.CString("port")
-	port_readable_str             = C.CString("TCP Port")
-	port_description_str          = C.CString("0 means 'auto'. If you set this I really hope you know what you are doing and how to configure your firewall.")
-	apply_str                     = C.CString("Apply")
-	empty_str                     = C.CString("")
-	config_str                    = C.CString("obs-teleport.json")
-	video_reset_str               = C.CString("video_reset")
+	audio_track_str               = C.CString("audio_track")
+	audio_track_readable_str      = C.CString("Audio Track")
+	audio_track_description_str   = C.CString("Selects the OBS audio track to transmit with the Teleport output.")
+	audio_track_labels            = []*C.char{
+		C.CString("Track 1"),
+		C.CString("Track 2"),
+		C.CString("Track 3"),
+		C.CString("Track 4"),
+		C.CString("Track 5"),
+		C.CString("Track 6"),
+	}
+	advanced_str          = C.CString("advanced")
+	advanced_readable_str = C.CString("Show Advanced")
+	port_str              = C.CString("port")
+	port_readable_str     = C.CString("TCP Port")
+	port_description_str  = C.CString("0 means 'auto'. If you set this I really hope you know what you are doing and how to configure your firewall.")
+	apply_str             = C.CString("Apply")
+	empty_str             = C.CString("")
+	config_str            = C.CString("obs-teleport.json")
+	video_reset_str       = C.CString("video_reset")
 
 	output *C.obs_output_t
 	dummy  *C.obs_source_t
@@ -192,6 +204,12 @@ func dummy_get_properties(data C.uintptr_t) *C.obs_properties_t {
 	prop = C.obs_properties_add_int_slider(properties, quality_str, quality_readable_str, 1, 100, 1)
 	C.obs_property_set_modified_callback(prop, C.obs_property_modified_t(unsafe.Pointer(C.quality_warning_callback)))
 
+	prop = C.obs_properties_add_list(properties, audio_track_str, audio_track_readable_str, C.OBS_COMBO_TYPE_LIST, C.OBS_COMBO_FORMAT_INT)
+	C.obs_property_set_long_description(prop, audio_track_description_str)
+	for i, label := range audio_track_labels {
+		C.obs_property_list_add_int(prop, label, C.longlong(i+1))
+	}
+
 	prop = C.obs_properties_add_text(properties, enabled_warning, enabled_warning_str, C.OBS_TEXT_INFO)
 	C.obs_property_text_set_info_type(prop, C.OBS_TEXT_INFO_WARNING)
 
@@ -212,8 +230,22 @@ func dummy_get_defaults(settings *C.obs_data_t) {
 	C.obs_data_set_default_bool(settings, teleport_enabled_str, false)
 	C.obs_data_set_default_string(settings, identifier_str, empty_str)
 	C.obs_data_set_default_int(settings, quality_str, 90)
+	C.obs_data_set_default_int(settings, audio_track_str, defaultAudioTrack)
 	C.obs_data_set_default_bool(settings, advanced_str, false)
 	C.obs_data_set_default_int(settings, port_str, 0)
+}
+
+const (
+	defaultAudioTrack = 1
+	minAudioTrack     = 1
+	maxAudioTrack     = 6
+)
+
+func normalizeAudioTrack(track int64) (int64, uint, bool) {
+	if track < minAudioTrack || track > maxAudioTrack {
+		return defaultAudioTrack, 0, false
+	}
+	return track, uint(track - 1), true
 }
 
 //export dummy_update
@@ -224,6 +256,13 @@ func dummy_update(data C.uintptr_t, settings *C.obs_data_t) {
 
 	C.obs_output_release(output)
 	output = C.obs_output_create(output_str, frontend_str, nil, nil)
+
+	track, mixerIdx, valid := normalizeAudioTrack(int64(C.obs_data_get_int(settings, audio_track_str)))
+	if !valid {
+		blog(C.LOG_WARNING, "invalid audio track, falling back to Track 1")
+	}
+	C.obs_output_set_mixer(output, C.size_t(mixerIdx))
+	blog(C.LOG_INFO, "audio track: "+strconv.FormatInt(track, 10)+" (mixer index: "+strconv.FormatUint(uint64(mixerIdx), 10)+")")
 
 	if C.obs_data_get_bool(settings, teleport_enabled_str) {
 		C.obs_output_start(output)
