@@ -233,7 +233,7 @@ func dummy_update(data C.uintptr_t, settings *C.obs_data_t) {
 	C.obs_output_release(output)
 	output = C.obs_output_create(output_str, frontend_str, nil, nil)
 
-	C.obs_output_set_mixer(output, C.size_t(C.obs_data_get_int(settings, track_str)))
+	C.obs_output_set_mixer(output, C.size_t(C.obs_data_get_int(settings, track_str))-1)
 
 	if C.obs_data_get_bool(settings, teleport_enabled_str) {
 		C.obs_output_start(output)
