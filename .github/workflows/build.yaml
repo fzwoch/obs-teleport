@@ -1,6 +1,11 @@
-on: push
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '*'
 env:
-  VERSION: 0.8.0
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.8.0' }}
   MACOSX_DEPLOYMENT_TARGET: 13.0
 jobs:
   build:
@@ -167,3 +172,36 @@ jobs:
             obs-teleport
             obs-teleport.plugin
             *.exe
+
+  release:
+    if: ${{ github.ref_type == 'tag' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: Teleport-${{ env.VERSION }}-*
+          path: artifacts
+
+      - name: Package artifacts
+        run: |
+          for dir in artifacts/*; do
+            name="${dir##*/}"
+            for script in "$dir"/install.*; do
+              if [ -f "$script" ]; then
+                chmod u+x "$script"
+              fi
+            done
+            (cd "$dir" && zip -q -r -D "../$name.zip" .)
+          done
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/*.zip \
+            --repo "$GITHUB_REPOSITORY" --draft --generate-notes
