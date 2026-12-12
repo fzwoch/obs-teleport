@@ -29,7 +29,7 @@ jobs:
       - name: Build libjpeg-turbo
         run: |
           mkdir /tmp/libjpeg
-          wget -q -O- https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.0/libjpeg-turbo-3.2.0.tar.gz | tar xz --strip-components 1 -C /tmp/libjpeg
+          wget -q -O- https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz | tar xz --strip-components 1 -C /tmp/libjpeg
           # fix mingw
           sed -i '/BuildPackages.cmake/d' /tmp/libjpeg/CMakeLists.txt
           cmake -B /tmp/turbojpeg -G Ninja -DCMAKE_BUILD_TYPE=Release -DREQUIRE_SIMD=TRUE -DENABLE_SHARED=FALSE -DWITH_TOOLS=FALSE -DWITH_TESTS=FALSE -DCMAKE_POSITION_INDEPENDENT_CODE=TRUE -DCMAKE_TOOLCHAIN_FILE=/cmake/${{ matrix.tc }} /tmp/libjpeg
