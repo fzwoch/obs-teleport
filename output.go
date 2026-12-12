@@ -63,6 +63,9 @@ func output_create(settings *C.obs_data_t, output *C.obs_output_t) C.uintptr_t {
 
 //export output_destroy
 func output_destroy(data C.uintptr_t) {
+	h := cgo.Handle(data).Value().(*teleportOutput)
+
+	h.stop()
 	cgo.Handle(data).Delete()
 }
 
@@ -105,15 +108,17 @@ func output_start(data C.uintptr_t) C.bool {
 func output_stop(data C.uintptr_t, ts C.uint64_t) {
 	h := cgo.Handle(data).Value().(*teleportOutput)
 
+	h.stop()
+}
+
+func (h *teleportOutput) stop() {
 	// hack: prevent deadlock, why called multiple times?
 	if h.done == nil {
 		return
 	}
 
-	h.done <- nil
-	h.Wait()
-
 	close(h.done)
+	h.Wait()
 	h.done = nil
 }
 
