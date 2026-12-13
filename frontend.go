@@ -35,6 +35,7 @@ import "C"
 import (
 	"math"
 	"runtime/cgo"
+	"strconv"
 	"unsafe"
 )
 
@@ -55,6 +56,9 @@ var (
 	port_str                      = C.CString("port")
 	port_readable_str             = C.CString("TCP Port")
 	port_description_str          = C.CString("0 means 'auto'. If you set this I really hope you know what you are doing and how to configure your firewall.")
+	track_str                     = C.CString("track")
+	track_readable_str            = C.CString("Audio Track")
+	track_description_str         = C.CString("Selects the audio track to transmit with the output. (default: Track 1)")
 	apply_str                     = C.CString("Apply")
 	empty_str                     = C.CString("")
 	config_str                    = C.CString("obs-teleport.json")
@@ -171,8 +175,11 @@ func quality_warning_callback(properties *C.obs_properties_t, prop *C.obs_proper
 func advanced_callback(properties *C.obs_properties_t, prop *C.obs_property_t, settings *C.obs_data_t) C.bool {
 	enabled := C.obs_data_get_bool(settings, advanced_str)
 
-	port := C.obs_properties_get(properties, port_str)
-	C.obs_property_set_visible(port, enabled)
+	property := C.obs_properties_get(properties, port_str)
+	C.obs_property_set_visible(property, enabled)
+
+	property = C.obs_properties_get(properties, track_str)
+	C.obs_property_set_visible(property, enabled)
 
 	return true
 }
@@ -204,6 +211,15 @@ func dummy_get_properties(data C.uintptr_t) *C.obs_properties_t {
 	prop = C.obs_properties_add_int(properties, port_str, port_readable_str, 0, math.MaxUint16, 1)
 	C.obs_property_set_long_description(prop, port_description_str)
 
+	prop = C.obs_properties_add_list(properties, track_str, track_readable_str, C.OBS_COMBO_TYPE_LIST, C.OBS_COMBO_FORMAT_INT)
+	C.obs_property_set_long_description(prop, track_description_str)
+
+	for i := range C.MAX_AUDIO_MIXES {
+		cstr := C.CString("Track " + strconv.Itoa(i+1))
+		C.obs_property_list_add_int(prop, cstr, C.longlong(i))
+		C.free(unsafe.Pointer(cstr))
+	}
+
 	return properties
 }
 
@@ -214,6 +230,7 @@ func dummy_get_defaults(settings *C.obs_data_t) {
 	C.obs_data_set_default_int(settings, quality_str, 90)
 	C.obs_data_set_default_bool(settings, advanced_str, false)
 	C.obs_data_set_default_int(settings, port_str, 0)
+	C.obs_data_set_default_int(settings, track_str, 0)
 }
 
 //export dummy_update
@@ -224,6 +241,8 @@ func dummy_update(data C.uintptr_t, settings *C.obs_data_t) {
 
 	C.obs_output_release(output)
 	output = C.obs_output_create(output_str, frontend_str, nil, nil)
+
+	C.obs_output_set_mixer(output, C.size_t(C.obs_data_get_int(settings, track_str)))
 
 	if C.obs_data_get_bool(settings, teleport_enabled_str) {
 		C.obs_output_start(output)
