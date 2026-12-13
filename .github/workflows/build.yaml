@@ -5,7 +5,7 @@ on:
     tags:
       - '*'
 env:
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.8.0' }}
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.8.1' }}
   MACOSX_DEPLOYMENT_TARGET: 13.0
 jobs:
   build:
