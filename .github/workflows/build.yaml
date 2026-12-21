@@ -74,8 +74,8 @@ jobs:
       - name: Package Linux
         if: ${{ matrix.os == 'linux' }}
         run: |
-          mkdir -p obs-teleport/bin/64bit
-          mv obs-teleport.so obs-teleport/bin/64bit
+          mkdir -p obs-teleport
+          mv obs-teleport.so obs-teleport
 
           cat > install.sh <<'EOF'
           #!/bin/sh
